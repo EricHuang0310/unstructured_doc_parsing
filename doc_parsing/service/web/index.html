@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>文件解析</title>
+<style>
+:root{
+  --bg:#f4f6fa;--card:#fff;--ink:#1d2433;--sub:#6b7487;--line:#e3e7ee;
+  --acc:#2f6fed;--acc-bg:#e8effd;--docling:#1e8e3e;--docling-bg:#e6f4ea;
+  --vlm:#8e44ad;--vlm-bg:#f3e8f8;--docx:#b26a00;--docx-bg:#fdf1de;--bad:#c0392b;--bad-bg:#fdecea;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  background:var(--bg);color:var(--ink);font-size:14px;display:flex;flex-direction:column}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 18px;display:flex;
+  align-items:center;gap:14px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0 8px 0 0;white-space:nowrap}
+#drop{flex:1;min-width:320px;min-height:112px;border:2px dashed #b8c2d6;border-radius:12px;padding:14px 18px;
+  color:var(--sub);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:6px;text-align:center;background:#fafbfd;transition:background .15s,border-color .15s}
+#drop:hover{border-color:#8fa3c7}
+#drop.over{border-color:var(--acc);background:var(--acc-bg)}
+#drop .main{font-size:15px;color:var(--ink)}
+#drop .main b{color:var(--acc)}
+#drop .fmts{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+#drop .fmt{border:1px solid var(--line);background:#fff;border-radius:6px;padding:1px 8px;font-size:12px;color:var(--ink)}
+#drop .fmt i{font-style:normal;color:var(--sub)}
+#drop .hint{font-size:12px}
+#drop .chosen{font-size:15px;color:var(--ink);font-weight:600;word-break:break-all}
+.ctrl{display:flex;flex-direction:column;gap:10px;align-items:stretch;min-width:190px}
+.ctrl label{display:flex;flex-direction:column;gap:4px}
+select,button{font:inherit;border:1px solid var(--line);border-radius:7px;padding:7px 12px;background:#fff}
+button{cursor:pointer}
+button.primary{background:var(--acc);color:#fff;border-color:var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+#bar{background:var(--card);border-bottom:1px solid var(--line);padding:8px 18px;display:none;
+  align-items:center;gap:14px;flex-wrap:wrap}
+#bar .name{font-weight:600}
+.prog{width:180px;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.prog>div{height:100%;background:var(--acc);width:0;transition:width .3s}
+.muted{color:var(--sub)}
+.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600}
+.r-docling{background:var(--docling-bg);color:var(--docling)}
+.r-vlm{background:var(--vlm-bg);color:var(--vlm)}
+.r-docx{background:var(--docx-bg);color:var(--docx)}
+.r-excel{background:#e3f4f4;color:#0b7a75}
+.r-email{background:#fde8ef;color:#b0285a}
+.r-archive{background:#eceff3;color:#4a5568}
+.htmlframe{width:100%;height:72vh;border:0;background:#fff;display:block}
+.srcpre{white-space:pre-wrap;word-break:break-word;margin:0;padding:10px 12px;font-size:12.5px;line-height:1.55;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#fff}
+table.mailhead{border-collapse:collapse;width:100%;font-size:13px;background:#fafbfd}
+table.mailhead th{width:64px;text-align:left;color:var(--sub);font-weight:500;padding:4px 10px;vertical-align:top}
+table.mailhead td{padding:4px 10px;word-break:break-all}
+table.mailhead tr{border-bottom:1px solid var(--line)}
+.sheetwrap{overflow:auto;max-height:75vh;background:#fff}
+table.sheet{border-collapse:collapse;font-size:12px;white-space:nowrap}
+table.sheet td,table.sheet th{border:1px solid #d5dbe5;padding:2px 6px;vertical-align:top;max-width:360px;
+  white-space:normal;word-break:break-word}
+table.sheet thead th,table.sheet tbody th{background:#eef2f8;color:var(--sub);font-weight:500;position:sticky}
+table.sheet thead th{top:0;z-index:1}
+table.sheet tbody th{left:0;text-align:right}
+.s-error{background:var(--bad-bg);color:var(--bad)}
+.s-skip{background:#fff3cd;color:#8a6100}
+.spacer{flex:1}
+main{flex:1;overflow:auto;padding:14px 18px}
+#empty{max-width:760px;margin:40px auto;color:var(--sub);line-height:1.8}
+#empty h2{color:var(--ink);font-size:16px}
+#empty table{border-collapse:collapse;margin-top:6px}
+#empty td{border:1px solid var(--line);padding:4px 10px;background:#fff;vertical-align:top}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pane .hd{padding:7px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;
+  flex-wrap:wrap;font-size:13px;background:#fafbfd}
+.pane .bd{padding:12px 14px}
+.left img{width:100%;display:block;cursor:zoom-in;background:#fff}
+.left .bd{padding:0}
+.right .bd{overflow:auto}
+.paged .right .bd{max-height:none}
+.flow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;height:100%}
+.flow .pane{display:flex;flex-direction:column;min-height:0}
+.flow .bd{flex:1;overflow:auto}
+.flow .left img{border-bottom:6px solid var(--bg)}
+/* 同步捲動：分頁模式左側原始頁固定在畫面上並縮放到整頁可見；Excel 左右等高各自捲動、按比例連動 */
+body.sync .row .left{position:sticky;top:0;align-self:start}
+body.sync .row .left img{max-height:calc(var(--mainh, 80vh) - 46px);object-fit:contain}
+.sheetrow .right .bd{max-height:75vh;overflow:auto}
+.placeholder{padding:40px;text-align:center;color:var(--sub)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--acc);
+  border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+/* 解析結果排版 */
+.md{line-height:1.65;word-break:break-word}
+.md h1,.md h2,.md h3,.md h4{margin:.9em 0 .4em;line-height:1.35}
+.md h1{font-size:19px}.md h2{font-size:17px}.md h3{font-size:15px}.md h4{font-size:14px}
+.md>:first-child{margin-top:0}
+.md p{margin:.45em 0}
+.md ul,.md ol{padding-left:1.4em;margin:.4em 0}
+.md table{border-collapse:collapse;margin:.6em 0;font-size:13px;display:block;overflow:auto;max-width:100%}
+.md th,.md td{border:1px solid #d5dbe5;padding:4px 8px;vertical-align:top}
+.md th{background:#eef2f8}
+.md code{background:#f1f3f7;padding:0 4px;border-radius:4px}
+.md pre{background:#f6f8fa;padding:10px;border-radius:6px;overflow:auto}
+pre.raw{white-space:pre-wrap;word-break:break-word;margin:0;font-size:12.5px;line-height:1.55;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+/* 左側原始頁面放大（面板內） */
+.zctl{display:inline-flex;align-items:center;gap:2px;margin-left:auto}
+.zctl button{padding:1px 8px;font-size:13px;line-height:1.4;border-radius:5px}
+.zctl .zl{min-width:58px;text-align:center;font-size:12px;color:var(--sub)}
+.pane .bd.zoomed{overflow:auto;max-height:calc(var(--mainh, 80vh) - 46px);cursor:grab}
+.flow .pane .bd.zoomed{max-height:none}
+.pane .bd.zoomed.dragging{cursor:grabbing;user-select:none}
+.pane .bd.zoomed img{max-height:none !important;max-width:none;object-fit:fill}
+/* 全螢幕檢視 */
+#viewer{position:fixed;inset:0;background:rgba(15,20,30,.92);display:none;z-index:10;flex-direction:column}
+#viewer .vstage{flex:1;position:relative;overflow:hidden;cursor:grab}
+#viewer .vstage.dragging{cursor:grabbing}
+#viewer .vstage img{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;user-select:none;-webkit-user-drag:none}
+#viewer .vbar{display:flex;gap:6px;align-items:center;justify-content:center;padding:8px;background:rgba(0,0,0,.45);color:#fff;
+  font-size:13px;flex-wrap:wrap}
+#viewer .vbar button{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25);padding:4px 10px}
+#viewer .vbar button:disabled{opacity:.35}
+#viewer .vbar .vpct{min-width:52px;text-align:center}
+#viewer .vhint{color:rgba(255,255,255,.6);font-size:12px;margin-left:10px}
+pre.json .jk{color:#0b5cad}
+pre.json .js{color:#1e7d32}
+pre.json .jn{color:#b45309}
+pre.json .jb{color:#8e44ad}
+.cut{background:#fff6dd;color:#8a5a00;border-radius:6px;padding:6px 10px;margin-bottom:8px;font-size:13px}
+.err{color:var(--bad);background:var(--bad-bg);padding:10px 14px;border-radius:8px;margin-bottom:12px}
+/* 解析完整度 */
+.v-ok{background:#e6f4ea;color:#1e7d32}
+.v-check{background:#fff3cd;color:#8a5a00}
+.v-model{background:#eceff3;color:#4a5568}
+.v-failed{background:var(--bad-bg);color:var(--bad)}
+#verify{display:none;background:#fafbfd;border-bottom:1px solid var(--line);padding:6px 18px;font-size:13px;
+  align-items:center;gap:8px;flex-wrap:wrap}
+#verify a{color:var(--acc);cursor:pointer;text-decoration:underline}
+.vbox{background:#fff8e1;border:1px solid #f3d27a;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+.vbox ul{margin:4px 0 2px;padding-left:1.3em}
+.vbox li{margin:1px 0;word-break:break-all}
+.vbox .muted{font-size:12px}
+footer{color:var(--sub);font-size:12px;text-align:center;padding:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>文件解析</h1>
+  <div id="drop" title="點擊選檔或把檔案拖進來"></div>
+  <input type="file" id="file" hidden accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.xlsm,.png,.jpg,.jpeg,.bmp,.tif,.tiff,.webp">
+  <div class="ctrl">
+    <label class="muted">PDF 分流
+      <select id="mode" title="PDF 每頁要走哪條解析路線">
+        <option value="auto">自動判斷（建議）</option>
+        <option value="docling">全部 Docling</option>
+        <option value="vlm">全部 VLM</option>
+      </select>
+    </label>
+    <button class="primary" id="go" disabled>開始解析</button>
+  </div>
+</header>
+
+<div id="bar">
+  <span class="name" id="fname"></span>
+  <span id="state"></span>
+  <div class="prog"><div id="progv"></div></div>
+  <span class="muted" id="progt"></span>
+  <span id="routes"></span>
+  <span class="spacer"></span>
+  <label class="muted" title="左右對照：原始頁面固定在旁邊、兩側捲軸按比例連動"><input type="checkbox" id="sync" checked> 同步捲動</label>
+  <label class="muted">顯示
+    <select id="view" title="右側解析結果的顯示方式">
+      <option value="render">排版後</option>
+      <option value="md">Markdown</option>
+      <option value="json">JSON</option>
+    </select>
+  </label>
+  <button id="dl" disabled>下載 Markdown</button>
+  <button id="dlj" disabled title="每頁一筆：來源檔、頁碼、標題、解析路線、內文">下載 JSON</button>
+  <button id="stop" style="display:none" title="停止解析：已完成的頁面保留，其餘標成未處理">停止</button>
+</div>
+
+<div id="verify"></div>
+<main id="main">
+  <div id="empty">
+    <h2>流程說明</h2>
+    上傳後自動依格式與頁面類型分流，左邊是原始頁面，右邊是解析結果。
+    <table>
+      <tr><td><span class="badge r-docling">Docling</span></td>
+          <td>PDF 中「直式、有文字、圖片面積 &lt; 10%」的頁面（規章、作業手冊）。Docling 版面＋表格模型直接讀 PDF 文字，快且不會有錯字。</td></tr>
+      <tr><td><span class="badge r-vlm">VLM</span></td>
+          <td>其他 PDF 頁面（簡報、圖表、流程圖、掃描頁）與圖片檔。整頁交給 Gemma 整理成 Markdown，並附上 PDF 文字層與 OCR（Azure Document Intelligence）結果校正錯字。每頁約 3–5 秒。</td></tr>
+      <tr><td><span class="badge r-vlm">簡報</span></td>
+          <td>.ppt / .pptx：LibreOffice 轉成 PDF 後，每張投影片走 VLM（同上），投影片的備忘稿附在該頁結果後面。隱藏投影片不處理。</td></tr>
+      <tr><td><span class="badge r-excel">Excel</span></td>
+          <td>.xls / .xlsx / .xlsm：Docling 逐工作表轉成 Markdown 表格。左邊是原始工作表（前 300 列、40 欄），右邊是解析結果。<br>
+          圖表：直接讀圖表定義取出數據（數字保證正確），附程式計算的最高／最低／升降區段，再由 Gemma 依數據寫說明。<br>
+          圖片（如貼上的系統截圖）：OCR＋Gemma 描述。隱藏工作表與新式圖表（瀑布圖、樹狀圖等）不解析。</td></tr>
+      <tr><td><span class="badge r-email">郵件</span></td>
+          <td>.eml / .msg：表頭與本文一列，<b>每個附件依自己的格式再走一次解析流程</b>（附件是 PDF 就逐頁、Word 就走 Word 流程…），郵件內附的郵件也會拆（最多 2 層）。簽名檔等小圖略過；不支援的附件會列出但不解析。</td></tr>
+      <tr><td><span class="badge r-archive">壓縮檔</span></td>
+          <td>.zip / .7z / .rar / .tar（.gz .bz2 .xz）/ 單檔 .gz：先列出檔案清單，再<b>每個檔案依自己的格式走一次解析流程</b>（壓縮檔或郵件內的壓縮檔也會拆，最多 2 層）。
+          <b>加密的壓縮檔不解析</b>；超過 200 個檔案、解開後超過 500MB 或壓縮比異常的不解壓（防壓縮炸彈）；Windows 中文檔名（Big5）會正確還原。</td></tr>
+      <tr><td><span class="badge r-docling">其他</span></td>
+          <td>網頁（.html .mhtml）、文字（.txt .md .csv .adoc .tex .vtt .xml）、.epub、iWork（.pages .key .numbers）、.afp / .ebcdic：Docling 直接讀，文件內圖片以 OCR＋Gemma 描述。左邊顯示原始內容（網頁在沙箱中顯示，不執行程式、不載入外部資源）。<br>
+          .odt / .rtf 走 Word 流程、.odp 走簡報流程、.ods 走 Excel 流程。音訊、影片不處理。</td></tr>
+      <tr><td style="white-space:nowrap"><span class="badge v-ok">✓ 完整</span><br><span class="badge v-check">⚠ 請留意</span><br><span class="badge v-model">模型描述</span></td>
+          <td><b>解析完整度</b>（每頁標題列右側）：程式讀原檔的文字，逐頁檢查有沒有出現在解析結果裡（不用模型）。<br>
+          ✓ 完整：原文的字幾乎都在。⚠ 請留意：有原文找不到，會列出是哪幾行，請對照左側原始頁面（常見的是頁首頁尾、附件圖示的檔名，也可能是真的遺漏）。<br>
+          模型描述：圖片、掃描頁沒有原文可比對，內容由模型看圖寫出，金額、日期等關鍵資訊請對照原檔。</td></tr>
+      <tr><td><span class="badge r-docx">Word</span></td>
+          <td>.doc / .docx：接受追蹤修訂 → Docling 讀 XML → 文件內圖片以 OCR＋Gemma 描述。左邊預覽由 LibreOffice 轉出，頁面與右邊內容不逐頁對應。</td></tr>
+    </table>
+    <p>結果由模型自動產生，重要內容請對照原始文件確認。上傳的檔案保留 24 小時後自動刪除。</p>
+  </div>
+</main>
+<div id="viewer">
+  <div class="vstage"><img alt=""></div>
+  <div class="vbar">
+    <span id="vlabel"></span>
+    <button data-v="prev" title="上一頁（←）">‹ 上一頁</button><button data-v="next" title="下一頁（→）">下一頁 ›</button>
+    <button data-v="out" title="縮小（-）">－</button><span class="vpct" id="vpct"></span><button data-v="in" title="放大（+）">＋</button>
+    <button data-v="fit" title="符合畫面（0）">符合畫面</button><button data-v="one" title="原始大小">100%</button>
+    <button data-v="close" title="關閉（Esc）">✕ 關閉</button>
+    <span class="vhint">滾輪縮放・拖曳移動・雙擊放大 / 還原</span>
+  </div>
+</div>
+<footer>Docling（IBM）・Azure Document Intelligence（Microsoft）・Gemma 4（Google）</footer>
+
+<script>
+const $ = s => document.querySelector(s);
+const ROUTE = {docling: ["Docling", "r-docling"], vlm: ["VLM", "r-vlm"], docx: ["Word", "r-docx"], excel: ["Excel", "r-excel"], email: ["郵件", "r-email"], archive: ["壓縮檔", "r-archive"], text: ["原文", "r-docling"]};
+let file = null, jobId = null, timer = null, last = null, built = null;
+
+// ---- 選檔
+const drop = $("#drop"), input = $("#file");
+drop.onclick = () => input.click();
+input.onchange = () => pick(input.files[0]);
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); pick(e.dataTransfer.files[0]); };
+let SUPPORTED = [], FORMATS = "";
+async function loadFormats() {
+  try {
+    const j = await (await fetch("api/health")).json();
+    SUPPORTED = j.supported;
+    FORMATS = `<div class="fmts">${j.groups.map(g =>
+      `<span class="fmt">${esc(g.label)} <i>${g.suffixes.map(esc).join(" ")}</i></span>`).join("")}</div>`;
+    input.accept = SUPPORTED.join(",");
+  } catch (e) { FORMATS = '<div class="hint">（無法取得支援格式清單）</div>'; }
+  if (!file) dropIdle();
+}
+function dropIdle() {
+  drop.innerHTML = `<div class="main">把檔案拖到這裡，或<b>點一下選檔</b></div>${FORMATS}
+    <div class="hint">單檔上限 100MB・一次一份</div>`;
+}
+function pick(f) {
+  if (!f) return;
+  const ext = "." + f.name.split(".").pop().toLowerCase();
+  if (SUPPORTED.length && !SUPPORTED.includes(ext)) {
+    drop.innerHTML = `<div class="main" style="color:var(--bad)">不支援 ${esc(ext)} 格式</div>${FORMATS}`;
+    file = null; $("#go").disabled = true; return;
+  }
+  file = f;
+  drop.innerHTML = `<div class="chosen">${esc(f.name)}</div>
+    <div class="hint">${(f.size / 1048576).toFixed(2)} MB・點一下或拖曳可換檔</div>`;
+  $("#go").disabled = false;
+}
+dropIdle();
+loadFormats();
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
+
+// ---- 上傳
+$("#go").onclick = async () => {
+  if (!file) return;
+  $("#go").disabled = true;
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("mode", $("#mode").value);
+  try {
+    const r = await fetch("api/jobs", {method: "POST", body: fd});
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || r.statusText);
+    start(j.job_id);
+  } catch (e) {
+    showError("上傳失敗：" + e.message);
+    $("#go").disabled = false;
+  }
+};
+
+function start(id) {
+  jobId = id; built = null; last = null; detail = {};
+  location.hash = id;
+  $("#main").innerHTML = `<div class="placeholder"><span class="spin"></span>排隊中…</div>`;
+  $("#bar").style.display = "flex";
+  applySync();  // 狀態列出現後可視高度變了
+  clearTimeout(timer);
+  poll(id);
+}
+
+// 輪詢只拿狀態（幾 KB）；每頁內容版本變了才另外抓一次。上一次回來才排下一次，請求不會堆積
+let detail = {};
+async function poll(id) {
+  if (id !== jobId) return;
+  try {
+    const r = await fetch(`api/jobs/${id}`);
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || r.statusText);
+    if (id !== jobId) return;
+    render(j);
+    await fetchDetails(j, id);
+    const finished = FINISHED.includes(j.status);
+    if (finished && j.pages.every(p => (detail[p.idx] || {}).rev === p.rev)) { $("#go").disabled = !file; return; }
+    timer = setTimeout(() => poll(id), finished ? 300 : 1500);
+  } catch (e) {
+    showError(e.message);
+  }
+}
+
+async function fetchDetails(j, id) {
+  const need = j.pages.filter(p => (detail[p.idx] || {}).rev !== p.rev &&
+    (["done", "error", "cancelled"].includes(p.status) || p.has_preview_html));
+  for (const p of need.slice(0, 8)) {  // 一輪最多抓 8 頁，畫面才不會停住
+    try {
+      const r = await fetch(`api/jobs/${id}/pages/${p.idx}`);
+      if (!r.ok || id !== jobId) return;
+      detail[p.idx] = await r.json();
+      render(last);
+    } catch (e) { return; }
+  }
+}
+
+// ---- 畫面
+function render(j) {
+  last = j;
+  $("#fname").textContent = j.filename;
+  const done = j.pages.filter(p => ["done", "error", "cancelled"].includes(p.status)).length;
+  const total = j.kind === "flow" ? 1 : j.pages.length;
+  const st = {queued: `排隊中${j.queue_position ? `（前面還有 ${j.queue_position} 份）` : ""}`,
+              running: j.cancel_pending ? "停止中（等目前步驟結束）" : "解析中", done: "完成", error: "失敗",
+              cancelled: `已取消${j.stop_reason ? `（${j.stop_reason}）` : ""}`,
+              timeout: `已停止：${j.stop_reason || "超過工作時間上限"}`}[j.status];
+  const failed = j.pages.filter(p => p.status === "error").length;  // 整份完成但有頁面失敗：狀態列要看得到
+  $("#state").innerHTML = (j.status === "running" || j.status === "queued" ? '<span class="spin"></span>' : "") +
+    esc(st) + (failed ? `・<b style="color:var(--err,#c5221f)">${failed} ${j.kind === "flow" ? "份" : "頁"}解析失敗</b>` : "") +
+    (j.message ? `・${esc(j.message)}` : "") + (j.elapsed ? `・${j.elapsed} 秒` : "");
+  $("#progv").style.width = total ? `${(done / total * 100).toFixed(0)}%` : "0";
+  $("#progt").textContent = j.kind === "flow" ? "" : `${done} / ${total} 頁`;
+  const cnt = {};
+  j.pages.forEach(p => cnt[p.route] = (cnt[p.route] || 0) + 1);
+  $("#routes").innerHTML = Object.entries(cnt).map(([k, n]) =>
+    `<span class="badge ${ROUTE[k][1]}">${ROUTE[k][0]} ${j.kind === "flow" ? "" : n + " 頁"}</span>`).join(" ");
+  // 取消或逾時的工作，已完成的部分仍可下載
+  $("#dl").disabled = $("#dlj").disabled = !["done", "cancelled", "timeout"].includes(j.status) || !j.pages.length;
+  const st$ = $("#stop");
+  st$.style.display = ["queued", "running"].includes(j.status) ? "" : "none";
+  st$.disabled = !!j.cancel_pending;
+
+  renderVerify(j);
+  const main = $("#main");
+  if (j.status === "error" && !j.pages.length) { main.innerHTML = `<div class="err">${esc(j.error)}</div>`; return; }
+  if (j.error) showError(j.error);
+  if (j.kind === "flow") renderFlow(j); else renderPaged(j);
+}
+
+// ---- 解析完整度
+function renderVerify(j) {
+  const box = $("#verify"), s = j.verify_summary || {};
+  if (!FINISHED.includes(j.status) || !s.text) { box.style.display = "none"; return; }
+  const tone = s.check || s.failed ? "v-check" : (s.ok ? "v-ok" : "v-model");
+  const label = s.check || s.failed ? "⚠ 部分內容請留意" : (s.ok ? "✓ 解析完整" : "內容由模型描述");
+  const jump = (s.check_pages || []).map(i =>
+    `<a onclick="document.getElementById('r${i - 1}').scrollIntoView({behavior:'smooth'})">${esc(pageName(j.pages[i - 1], j))}</a>`);
+  box.innerHTML = `<span class="badge ${tone}">${label}</span><span>解析完整度：${esc(s.text)}</span>` +
+    (jump.length && j.kind !== "flow" ? `<span class="muted">請留意：</span>${jump.join("、")}` : "");
+  box.style.display = "flex";
+}
+function pageName(p, j) { return p ? (p.title || `第 ${p.page} 頁`) : ""; }
+function verifyBadge(p) {
+  const v = p.verify || {};
+  const pct = v.coverage != null ? ` ${Math.floor(v.coverage * 100)}%` : "";   // 無條件捨去：89.6% 不顯示成 90%
+  const tip = v.coverage != null ? `原文 ${v.src_chars} 字，${(v.coverage * 100).toFixed(1)}% 出現在解析結果` +
+    (v.hidden_chars ? `；另有 ${v.hidden_chars} 字在文字層但畫面上看不到（被遮住或未顯示），不計` : "") : (v.reason || "");
+  if (v.status === "ok") return `<span class="badge v-ok" title="${esc(tip)}">✓ 完整${pct}</span>`;
+  if (v.status === "check") return `<span class="badge v-check" title="${esc((v.reason || "") + (tip && v.coverage != null ? "\n" + tip : ""))}">⚠ 請留意${pct}</span>`;
+  if (v.status === "model") return `<span class="badge v-model" title="${esc(tip)}">模型描述</span>`;
+  return "";
+}
+function verifyBox(p) {
+  const v = p.verify || {};
+  if (v.status !== "check") return "";
+  const miss = (v.missing || []).map(l => `<li>${esc(l)}</li>`).join("");
+  return `<div class="vbox"><b>⚠ 請留意：</b>${esc(v.reason || "")}` +
+    (miss ? `<div>${v.partial ? "原文有、但解析結果中只找到部分文字的行：" : "原文有、但解析結果中找不到的文字："}</div><ul>${miss}</ul>
+      <div class="muted">可能是頁首頁尾、附件圖示的檔名、審閱註解等本來就不輸出的文字，也可能是遺漏；請對照左側原始頁面。</div>` : "") +
+    `</div>`;
+}
+
+function pageHead(p, j) {
+  const [label, cls] = ROUTE[p.route];
+  const stat = p.status === "done" ? `${p.seconds} 秒` :
+               p.status === "error" ? `<span class="badge s-error">失敗</span>` :
+               p.status === "cancelled" ? `<span class="badge s-skip">未處理</span>` :
+               p.status === "running" ? '<span class="spin"></span>處理中' : "等待中";
+  return (j.kind === "flow" ? "" : `<b>${esc(p.title || `第 ${p.page} 頁`)}</b>`) +
+    `<span class="badge ${cls}">${label}</span><span class="muted">${esc(p.reason)}</span>` +
+    `<span class="spacer"></span>${p.note ? `<span class="muted">${esc(p.note)}</span>` : ""}${verifyBadge(p)}<span class="muted">${stat}</span>`;
+}
+
+function content(p) {
+  const d = detail[p.idx];
+  if (p.status === "error") return `<div class="err">${esc(p.note)}</div>`;
+  if (p.status === "cancelled") return `<div class="placeholder">（${esc(p.note || "未處理")}）</div>`;
+  if (p.status !== "done") return `<div class="placeholder"><span class="spin"></span>${p.status === "running" ? "解析中" : "等待中"}</div>`;
+  if (!d || d.rev !== p.rev) return `<div class="placeholder"><span class="spin"></span>載入內容…</div>`;
+  if (!d.markdown.trim()) return `<div class="placeholder">（這頁沒有解析出內容）</div>`;
+  const cut = verifyBox(p) + (d.truncated ? `<div class="cut">⚠ ${esc(d.truncated)}；完整內容請按「下載 Markdown」或「下載 JSON」</div>` : "");
+  const v = $("#view").value;
+  if (v === "json") return cut + `<pre class="raw json">${jsonHtml(d.record)}</pre>`;
+  return cut + (v === "md" ? `<pre class="raw">${esc(d.markdown)}</pre>` : `<div class="md">${d.html}</div>`);
+}
+function rowKey(p) { const d = detail[p.idx]; return p.rev + "|" + (d ? d.rev : "") + "|" + $("#view").value + "|" + ((p.verify || {}).status || ""); }
+
+// JSON 排版＋簡單上色（鍵、字串、數字、true/false/null）
+function jsonHtml(obj) {
+  return esc(JSON.stringify(obj, null, 2)).replace(
+    /(&quot;(?:\\.|[^&\\]|&(?!quot;))*?&quot;)(\s*:)?|\b(true|false|null)\b|-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/g,
+    (m, str, colon, kw) => str ? (colon ? `<span class="jk">${str}</span>${colon}` : `<span class="js">${str}</span>`)
+                         : kw ? `<span class="jb">${m}</span>` : `<span class="jn">${m}</span>`);
+}
+
+function img(n) { return `<img loading="lazy" src="api/jobs/${jobId}/preview/${n}.png" data-hi="api/jobs/${jobId}/hires/page_${n}.png" alt="第 ${n} 頁" onclick="openViewer(this)">`; }
+function imgKey(k) {
+  const hi = /(^|\/)page_\d+$/.test(k) ? ` data-hi="api/jobs/${jobId}/hires/${k}.png"` : "";
+  return `<img loading="lazy" src="api/jobs/${jobId}/img/${k}.png"${hi} alt="" onclick="openViewer(this)">`;
+}
+
+function renderPaged(j) {
+  const main = $("#main");
+  if (built !== "paged") { main.innerHTML = ""; built = "paged"; }
+  if (!j.pages.length) {
+    if (!main.querySelector(".placeholder")) main.innerHTML = `<div class="placeholder"><span class="spin"></span>分析中…</div>`;
+    return;
+  }
+  const ph = main.querySelector(":scope > .placeholder");
+  if (ph) ph.remove();
+  j.pages.forEach(p => {
+    let row = document.getElementById("r" + p.idx);
+    if (!row) {  // 只新增列，不重建已畫好的列
+      main.insertAdjacentHTML("beforeend", `
+        <div class="row paged" id="r${p.idx}">
+          <div class="pane left"><div class="hd"><b>原始${esc(p.title || `第 ${p.page} 頁`)}</b>${zoomControls()}</div><div class="bd"></div></div>
+          <div class="pane right"><div class="hd"></div><div class="bd"></div></div>
+        </div>`);
+      row = document.getElementById("r" + p.idx);
+    }
+    const li = row.querySelector(".left .bd"), d = detail[p.idx];
+    if (!li.innerHTML) {
+      if (p.preview_images && p.preview_images.length) {
+        li.innerHTML = p.preview_images.map(imgKey).join("") + (d && d.preview_html ? d.preview_html : "");
+        if (p.has_preview_html && !d) li.innerHTML = "";  // 等內容抓到再一起畫
+      } else if (p.has_preview_html && d) {
+        li.innerHTML = `<div class="sheetwrap">${d.preview_html}</div>`;
+        row.classList.add("sheetrow");
+        linkScroll(li.querySelector(".sheetwrap"), row.querySelector(".right .bd"));
+      } else if (!p.has_preview_html && p.page <= j.preview_pages && !p.preview_images.length) {
+        li.innerHTML = img(p.page);
+      }
+    }
+    const r = row.querySelector(".right");
+    r.querySelector(".hd").innerHTML = pageHead(p, j);
+    const key = rowKey(p);
+    if (r.dataset.key !== key) { r.querySelector(".bd").innerHTML = content(p); r.dataset.key = key; }
+  });
+}
+
+function renderFlow(j) {
+  const main = $("#main");
+  if (built !== "flow") {
+    main.innerHTML = `<div class="flow">
+      <div class="pane left"><div class="hd"><b>原始文件</b><span class="muted" id="pv"></span>${zoomControls()}</div><div class="bd" id="imgs"></div></div>
+      <div class="pane right"><div class="hd"></div><div class="bd"></div></div></div>`;
+    built = "flow";
+    linkScroll(main.querySelector(".left .bd"), main.querySelector(".right .bd"));
+  }
+  const imgs = $("#imgs");
+  const p = j.pages[0], d = p && detail[p.idx];
+  if (p && p.has_preview_html) {
+    if (!imgs.innerHTML && d) imgs.innerHTML = d.preview_html;
+    $("#pv").textContent = "";
+  } else {
+    const had = imgs.children.length;
+    for (let n = had + 1; n <= j.preview_pages; n++) imgs.insertAdjacentHTML("beforeend", img(n));
+    if (imgs.children.length !== had && imgs.dataset.z) applyZoom(imgs);
+    $("#pv").textContent = j.preview_pages ? `（共 ${j.preview_pages} 頁，LibreOffice 轉出）` :
+      (j.status === "done" ? "（無預覽）" : "（預覽產生中）");
+  }
+  if (!p) return;
+  const r = main.querySelector(".right");
+  r.querySelector(".hd").innerHTML = pageHead(p, j);
+  const key = rowKey(p);
+  if (r.dataset.key !== key) { r.querySelector(".bd").innerHTML = content(p); r.dataset.key = key; }
+}
+
+$("#view").onchange = () => last && render(last);
+
+// ---- 同步捲動
+function linkScroll(a, b) {
+  if (!a || !b || a.dataset.linked) return;
+  a.dataset.linked = b.dataset.linked = "1";
+  let leader = null, release = null;
+  const follow = (src, dst) => () => {
+    if (!$("#sync").checked || (leader && leader !== src)) return;
+    if (src.classList.contains("zoomed") || dst.classList.contains("zoomed")) return;  // 放大時各自捲動
+    leader = src;  // 被帶動的一方觸發的 scroll 事件要忽略，避免互相拉扯
+    clearTimeout(release);
+    release = setTimeout(() => leader = null, 120);
+    const ratio = src.scrollTop / Math.max(1, src.scrollHeight - src.clientHeight);
+    dst.scrollTop = ratio * (dst.scrollHeight - dst.clientHeight);
+  };
+  a.addEventListener("scroll", follow(a, b), {passive: true});
+  b.addEventListener("scroll", follow(b, a), {passive: true});
+}
+function applySync() {
+  document.body.classList.toggle("sync", $("#sync").checked);
+  document.body.style.setProperty("--mainh", $("#main").clientHeight + "px");
+}
+$("#sync").onchange = applySync;
+window.addEventListener("resize", applySync);
+applySync();
+$("#dl").onclick = () => { location.href = `api/jobs/${jobId}/markdown`; };
+$("#dlj").onclick = () => { location.href = `api/jobs/${jobId}/json`; };
+const FINISHED = ["done", "error", "cancelled", "timeout"];
+$("#stop").onclick = async () => {
+  if (!confirm("確定要停止解析？已完成的頁面會保留，其餘標成未處理。\n（正在進行的步驟會先做完才停止，可能需要幾分鐘）")) return;
+  $("#stop").disabled = true;
+  try {
+    const r = await fetch(`api/jobs/${jobId}/cancel`, {method: "POST"});
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    if (last) { last.cancel_pending = true; render(last); }
+  } catch (e) { showError("停止失敗：" + e.message); $("#stop").disabled = false; }
+};
+
+// ---- 左側原始頁面放大（面板內）：－ / ＋ / 符合寬度、Ctrl＋滾輪以游標為中心、放大後拖曳移動
+// 圖片：寬度依倍率放大，並換成高解析度圖（220 DPI）；Excel 表格、文字預覽：調整字體大小
+const ZSTEP = 1.25, ZMAX = 6;
+let dragMoved = false;
+function zoomControls() {
+  return `<span class="zctl"><button class="zb" data-z="out" title="縮小">－</button><span class="zl">符合寬度</span>` +
+    `<button class="zb" data-z="in" title="放大（也可按住 Ctrl 滾動滑鼠滾輪）">＋</button>` +
+    `<button class="zb" data-z="fit" title="符合寬度">⤢</button></span>`;
+}
+function zoomTarget(bd) {
+  if (bd.querySelector("table.sheet")) return "sheet";
+  if (bd.querySelector(".srcpre")) return "text";
+  if (bd.querySelector("img")) return "img";
+  return "";
+}
+function applyZoom(bd) {
+  const z = parseFloat(bd.dataset.z || "1"), kind = zoomTarget(bd);
+  if (kind === "img") {
+    bd.classList.toggle("zoomed", z > 1);
+    bd.querySelectorAll("img").forEach(im => {
+      im.style.width = z > 1 ? `${z * 100}%` : "";
+      if (z > 1 && im.dataset.hi && !im.dataset.hiLoaded) { im.dataset.hiLoaded = "1"; im.src = im.dataset.hi; }
+    });
+  } else if (kind === "sheet") {
+    bd.querySelectorAll("table.sheet").forEach(t => t.style.fontSize = `${12 * z}px`);
+  } else if (kind === "text") {
+    bd.querySelectorAll(".srcpre").forEach(t => t.style.fontSize = `${12.5 * z}px`);
+  }
+  const lbl = bd.closest(".pane").querySelector(".zl");
+  if (lbl) lbl.textContent = z === 1 ? "符合寬度" : `${Math.round(z * 100)}%`;
+}
+function setZoom(bd, z, cx, cy) {
+  if (!zoomTarget(bd)) return;
+  z = Math.min(ZMAX, Math.max(1, Math.round(z * 100) / 100));
+  const old = parseFloat(bd.dataset.z || "1");
+  if (z === old) return;
+  const r = bd.getBoundingClientRect();
+  cx = cx == null ? bd.clientWidth / 2 : cx - r.left;
+  cy = cy == null ? bd.clientHeight / 2 : cy - r.top;
+  const fx = (bd.scrollLeft + cx) / Math.max(1, bd.scrollWidth), fy = (bd.scrollTop + cy) / Math.max(1, bd.scrollHeight);
+  bd.dataset.z = z;
+  applyZoom(bd);
+  bd.scrollLeft = fx * bd.scrollWidth - cx;   // 縮放後讓游標（或中心）下的位置不動
+  bd.scrollTop = fy * bd.scrollHeight - cy;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest(".zb");
+  if (!b) return;
+  const bd = b.closest(".pane").querySelector(".bd"), z = parseFloat(bd.dataset.z || "1");
+  setZoom(bd, b.dataset.z === "in" ? z * ZSTEP : b.dataset.z === "out" ? z / ZSTEP : 1);
+});
+document.addEventListener("wheel", e => {
+  if (!e.ctrlKey) return;
+  const bd = e.target.closest(".pane.left .bd");
+  if (!bd || !zoomTarget(bd)) return;
+  e.preventDefault();
+  setZoom(bd, parseFloat(bd.dataset.z || "1") * (e.deltaY < 0 ? ZSTEP : 1 / ZSTEP), e.clientX, e.clientY);
+}, {passive: false});
+document.addEventListener("mousedown", e => {
+  const bd = e.target.closest(".pane.left .bd.zoomed");
+  if (!bd || e.button !== 0) return;
+  e.preventDefault();
+  const x0 = e.clientX, y0 = e.clientY, sl = bd.scrollLeft, st = bd.scrollTop;
+  dragMoved = false;
+  bd.classList.add("dragging");
+  const move = ev => {
+    if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 4) dragMoved = true;
+    bd.scrollLeft = sl - (ev.clientX - x0);
+    bd.scrollTop = st - (ev.clientY - y0);
+  };
+  const up = () => { bd.classList.remove("dragging"); removeEventListener("mousemove", move); removeEventListener("mouseup", up); };
+  addEventListener("mousemove", move);
+  addEventListener("mouseup", up);
+});
+
+// ---- 全螢幕檢視：滾輪縮放（以游標為中心）、拖曳、雙擊放大 / 還原、←/→ 換頁、Esc 關閉
+const V = {list: [], i: 0, s: 1, tx: 0, ty: 0, bw: 0, bh: 0};
+const vstage = $("#viewer .vstage"), vimg = $("#viewer img");
+function openViewer(el) {
+  if (dragMoved) { dragMoved = false; return; }   // 面板內拖曳結束時不要開啟
+  V.list = [...document.querySelectorAll("#main .pane.left img")];
+  V.i = Math.max(0, V.list.indexOf(el));
+  $("#viewer").style.display = "flex";
+  vShow();
+}
+function vShow() {
+  const el = V.list[V.i];
+  if (!el) return;
+  const lo = el.currentSrc || el.src, hi = el.dataset.hi;
+  const fit = (w, h) => {   // 依原圖比例算出「符合畫面」的大小，換成高解析度圖時版面不變
+    const W = vstage.clientWidth, H = vstage.clientHeight, k = Math.min((W - 24) / w, (H - 24) / h);
+    V.bw = w * k; V.bh = h * k; V.s = 1; V.tx = (W - V.bw) / 2; V.ty = (H - V.bh) / 2;
+    vimg.style.width = `${V.bw}px`; vimg.style.height = `${V.bh}px`;
+    vApply();
+  };
+  vimg.onload = null;
+  vimg.src = lo;
+  const go = () => {
+    fit(vimg.naturalWidth, vimg.naturalHeight);
+    if (hi && vimg.src.indexOf(hi) < 0) {
+      const pre = new Image();
+      pre.onload = () => { if (V.list[V.i] === el) { vimg.src = hi; V.hiW = pre.naturalWidth; vApply(); } };
+      pre.src = hi;
+    }
+  };
+  V.hiW = 0;
+  if (vimg.complete && vimg.naturalWidth) go(); else vimg.onload = () => { vimg.onload = null; go(); };
+  const name = el.closest(".pane").querySelector(".hd b");
+  $("#vlabel").textContent = `${name ? name.textContent.replace(/^原始/, "") : ""}（${V.i + 1} / ${V.list.length}）`;
+  $('#viewer [data-v="prev"]').disabled = V.i === 0;
+  $('#viewer [data-v="next"]').disabled = V.i >= V.list.length - 1;
+}
+function vApply() {
+  vimg.style.transform = `translate(${V.tx}px,${V.ty}px) scale(${V.s})`;
+  $("#vpct").textContent = V.s === 1 ? "符合畫面" : `${Math.round(V.s * 100)}%`;
+}
+function vZoom(s, cx, cy) {
+  s = Math.min(12, Math.max(0.5, s));
+  if (cx == null) { cx = vstage.clientWidth / 2; cy = vstage.clientHeight / 2; }
+  V.tx = cx - (cx - V.tx) * (s / V.s);
+  V.ty = cy - (cy - V.ty) * (s / V.s);
+  V.s = s;
+  vApply();
+}
+function vFit() { V.s = 1; V.tx = (vstage.clientWidth - V.bw) / 2; V.ty = (vstage.clientHeight - V.bh) / 2; vApply(); }
+function vClose() { $("#viewer").style.display = "none"; vimg.src = ""; }
+$("#viewer .vbar").onclick = e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const a = b.dataset.v;
+  if (a === "prev" && V.i > 0) { V.i--; vShow(); }
+  else if (a === "next" && V.i < V.list.length - 1) { V.i++; vShow(); }
+  else if (a === "in") vZoom(V.s * ZSTEP);
+  else if (a === "out") vZoom(V.s / ZSTEP);
+  else if (a === "fit") vFit();
+  else if (a === "one") vZoom((V.hiW || vimg.naturalWidth) / V.bw);   // 原始大小：高解析度圖一個像素對一個像素
+  else if (a === "close") vClose();
+};
+vstage.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = vstage.getBoundingClientRect();
+  vZoom(V.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top);
+}, {passive: false});
+vstage.addEventListener("mousedown", e => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  const x0 = e.clientX, y0 = e.clientY, tx = V.tx, ty = V.ty;
+  let moved = false;
+  vstage.classList.add("dragging");
+  const move = ev => {
+    if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 4) moved = true;
+    V.tx = tx + ev.clientX - x0; V.ty = ty + ev.clientY - y0; vApply();
+  };
+  const up = ev => {
+    vstage.classList.remove("dragging");
+    removeEventListener("mousemove", move); removeEventListener("mouseup", up);
+    if (!moved && ev.target === vstage) vClose();   // 點圖片外的空白處關閉
+  };
+  addEventListener("mousemove", move);
+  addEventListener("mouseup", up);
+});
+vstage.addEventListener("dblclick", e => {
+  const r = vstage.getBoundingClientRect();
+  if (V.s > 1.05) vFit(); else vZoom(2.5, e.clientX - r.left, e.clientY - r.top);
+});
+document.addEventListener("keydown", e => {
+  if ($("#viewer").style.display !== "flex") return;
+  if (e.key === "Escape") vClose();
+  else if (e.key === "ArrowLeft" && V.i > 0) { V.i--; vShow(); }
+  else if (e.key === "ArrowRight" && V.i < V.list.length - 1) { V.i++; vShow(); }
+  else if (e.key === "+" || e.key === "=") vZoom(V.s * ZSTEP);
+  else if (e.key === "-") vZoom(V.s / ZSTEP);
+  else if (e.key === "0") vFit();
+  else return;
+  e.preventDefault();
+});
+window.addEventListener("resize", () => { if ($("#viewer").style.display === "flex") vShow(); });
+function showError(msg) {
+  if (!document.querySelector("#main > .err")) $("#main").insertAdjacentHTML("afterbegin", `<div class="err">${esc(msg)}</div>`);
+}
+
+// 重新整理頁面時接回原本的工作
+if (location.hash.length > 1) start(location.hash.slice(1));
+window.addEventListener("hashchange", () => {   // 網址列直接改工作 ID（或貼上別人分享的連結）
+  const id = location.hash.slice(1);
+  if (id && id !== jobId) start(id);
+});
+</script>
+</body>
+</html>

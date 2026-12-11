@@ -1,0 +1,14 @@
+# secrets
+.env
+*.env
+API_KEY.txt
+# environments / caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+# runtime output
+*.log
+*.pid
+logs/
