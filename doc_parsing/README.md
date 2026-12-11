@@ -10,6 +10,76 @@
 **限制**：不能使用中國模型（含 PP-OCR、PaddleOCR-VL、MinerU、Qwen 系等）；
 Qwen 等中國模型微調的衍生模型（olmOCR、Chandra、Nanonets）是否也禁止，尚待法遵確認，目前一律不用。
 
+## 〇、本機 Demo 版（Mac，雲端 API）
+
+這個版本可以在沒有 GPU、連不到行內服務的 Mac（Apple Silicon）上 demo。行內的模型都改用雲端 API，其他解析流程不變。
+
+> ⚠ 文件頁面的圖片會送到 Google 和 NVIDIA 的雲端。**demo 請用不機密的文件。**
+
+### 安裝與啟動
+
+```bash
+# 1. 系統工具
+brew install --cask libreoffice
+brew install p7zip
+
+# 2. Python 環境（在上一層資料夾，有 pyproject.toml / uv.lock）
+cd .. && uv sync && cd doc_parsing
+
+# 3. 金鑰：建立 doc_parsing/.env（已在 .gitignore，不會上傳）
+cat > .env <<'EOF'
+GEMINI_API_KEY=你的 Google AI Studio 金鑰
+NVIDIA_API_KEY=你的 build.nvidia.com 金鑰
+EOF
+
+# 4. 啟動（Mac 自動改聽 127.0.0.1、不用 CUDA）
+./serve.sh start      # 網頁：http://localhost:25700
+./serve.sh restart    # 改了程式或 .env 之後要重啟
+```
+
+Docling 的模型（版面、TableFormer）第一次執行時自動從 Hugging Face 下載。如果 `.venv/docling_models/` 存在，就改用本機模型並離線執行（同行內環境）。
+
+### 和行內版的差異
+
+| 用途 | 行內 | Demo |
+|---|---|---|
+| 看圖、整理結構 | Gemma 4 31B（內部 vLLM） | **Google AI Studio** `gemma-4-31b-it`；遇到 503（服務忙）改用 `gemma-4-26b-a4b-it` 10 分鐘 |
+| 文字 OCR | Azure Document Intelligence / Nemotron（25634） | **NVIDIA 雲端 Nemotron OCR v2** |
+| 表格 | Nemotron 3.5 Parse（25633，經 25634 合併） | **NVIDIA 雲端 Nemotron 3.5 Parse**，合併方式照 25634（見下方） |
+| Docling 模型 | `.venv/docling_models`（離線） | 線上下載 |
+
+**OCR 與表格的合併方式**（`inference/vlm_common.py`，照行內 `ocr_merged` 的作法）：
+1. 文字 OCR 和整頁 Parse 同時送出
+2. Parse 找到表格後，依表格位置裁圖再送一次，兩次結果欄數相同、文字相似度 ≥ 0.8 才用裁圖版本（double mode、guarded）
+3. 表格經 `inference/parse_tables.py`（複製自 OCR-service-code `postproc/parse_tables.py`）後處理，轉成 Markdown
+4. 一行文字有 ≥ 50% 面積落在表格內，就算是表格的一部分。表格插在它第一行的位置，其他行刪除；沒對到位置的表格放在最後
+5. 表格步驟失敗時只用文字 OCR，不影響整頁
+
+**圖片參數的差異**（頁面轉圖一樣是 300 dpi，其他 DPI 設定也沒變）：
+
+| | 行內 | Demo |
+|---|---|---|
+| Gemma 每張圖的 token | `max_soft_tokens=1120` | **固定約 260**。AI Studio 不接受 `mm_processor_kwargs`（400），`mediaResolution` 調高也沒有作用，小字錯誤可能比行內多 |
+| OCR 輸入 | 整張 300 dpi PNG | NVIDIA 內嵌圖片上限為 base64 18 萬字元。超過時在空白列把頁面切成橫條（灰階，解析度不變），必要時改用 JPEG 品質 90 / 75 |
+| 表格輸入 | 原圖，含方向校正 | 縮到 1664×2048 以內（官方建議上限），**沒有方向校正** |
+| 勾選框 | Azure 會輸出 □ / ☑ | 雲端 OCR 不輸出勾選框，Parse 會把 ☑ 讀成 □ |
+
+**Gemma 的思考模式**：AI Studio 上的 Gemma 4 預設會先思考，一頁約 98 秒，還會在輸出中留下 `<thought>`。Demo 版送 `reasoning_effort: "minimal"` 關閉思考，一頁約 5 秒。`none` / `low` / `thinkingBudget: 0` 都會回 400。
+
+### 環境變數
+
+| 變數 | 預設 | 說明 |
+|---|---|---|
+| `GEMINI_API_KEY` | — | 有設定就用 AI Studio，沒設定就連行內 vLLM |
+| `NVIDIA_API_KEY` | — | 有設定時 OCR 預設用 NVIDIA 雲端 |
+| `PARSE_OCR` | `nvidia`（有 NVIDIA 金鑰時）/ `azure` | OCR 後端：`nvidia`、`azure`、`nemotron` |
+| `PARSE_NVIDIA_TABLES` | `1` | `0`：不呼叫 Parse，只做文字 OCR |
+| `PARSE_VLM_MODEL` / `PARSE_VLM_FALLBACK` | `gemma-4-31b-it` / `gemma-4-26b-a4b-it` | AI Studio 的主要模型和遇到 503 時的備援模型 |
+| `PARSE_VLM_THINKING` | `minimal` | 傳給 `reasoning_effort`；`default`：不傳，讓模型思考 |
+| `PARSE_VLM_SLOTS` | Mac 上 `2` | Gemma / OCR 同時呼叫的上限，避免超過免費額度 |
+
+`.env` 只補上還沒設定的變數；終端機已經 `export` 的值優先。
+
 ## 一、整體架構
 
 ```
@@ -155,6 +225,8 @@ Windows 中文檔名（Big5、未標 UTF-8）以 cp950 還原。`.rar` 透過 7z
 4. Gemma 看圖輸出 Markdown；字詞以 **文字層 > OCR > Gemma 自行辨識** 為準，表格結構與閱讀順序由 Gemma 判斷
 
 ## 三、模型與服務
+
+（下表是行內環境；本機 Demo 版改用的雲端服務見〈〇、本機 Demo 版〉。）
 
 | 用途 | 模型 / 服務 | 來源 | 位置 |
 |---|---|---|---|
@@ -303,7 +375,7 @@ HF_HUB_OFFLINE=1 CUDA_VISIBLE_DEVICES=1 .venv/bin/python -m inference.vlm_pictur
 | 服務 | 目前單機、無身分驗證；正式上線（系統批次送檔）時再評估多機佇列、驗證、監控 |
 | 待確認 | 法遵對「中國模型微調的衍生模型」是否禁止 |
 
-## 測試輸出（`output/`）
+## 測試輸出（`output/`，未包含在此 repo）
 
 | 資料夾 | 內容 |
 |---|---|
