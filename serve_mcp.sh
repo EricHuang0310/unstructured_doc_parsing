@@ -9,7 +9,7 @@ RUN=/tmp/parse_server
 PID=$RUN/mcp.pid
 LOG=$RUN/mcp.log
 mkdir -p "$RUN"
-PY=.venv/bin/python; [ -x "$PY" ] || PY=../.venv/bin/python          # macOS demo 機：uv sync 建在上一層
+PY=.venv/bin/python                                                    # uv sync 建立
 SETSID=$(command -v setsid || true)                                    # macOS 沒有 setsid
 HOSTNAME_SHOWN=$([ "$(uname -s)" = Darwin ] && echo localhost || echo 10.13.60.113)
 

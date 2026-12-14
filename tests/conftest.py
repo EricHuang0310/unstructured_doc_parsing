@@ -2,7 +2,7 @@
 回歸測試共用設定
 
 - Gemma / OCR 一律換成假的（fake_models）：結果固定、不佔共用服務
-- 測試檔案在專案外（99_playground/data、06_KM），找不到就 skip
+- 測試檔案在專案外（code/99_playground/data、code/06_KM；環境變數 PARSE_TEST_DATA、PARSE_TEST_KM 可改），找不到就 skip
 - 不 import parse_server：它一 import 就會接管 /tmp/parse_server 的工作資料夾，影響執行中的服務
 執行：.venv/bin/python -m pytest（全部，約數分鐘）；-m "not slow" 只跑快速的
 """
@@ -19,11 +19,11 @@ import pytest
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
 
-CODE = PROJECT.parents[1]                 # DGX：/raid2/Liang/liang/code；本機：D:/code（2026-11-27 起在本機開發）
-DATA = PROJECT.parent / "data"
+CODE = PROJECT.parent                     # 專案放在 code/ 底下：DGX /raid2/Liang/liang/code；本機 D:/code
+DATA = Path(os.environ.get("PARSE_TEST_DATA") or CODE / "99_playground" / "data")
 FORMAT_TEST = DATA / "測試檔案" / "檔案格式測試"
 PROBLEM = DATA / "測試檔案" / "問題檔案"
-KM = CODE / "06_KM"
+KM = Path(os.environ.get("PARSE_TEST_KM") or CODE / "06_KM")
 ZUOFU_202605 = KM / "zuofu/data_preprocessing/作服每月定期更新資料/202605放入資料"
 
 

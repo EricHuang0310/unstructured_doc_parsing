@@ -23,10 +23,10 @@ Qwen 等中國模型微調的衍生模型（olmOCR、Chandra、Nanonets）是否
 brew install --cask libreoffice
 brew install p7zip
 
-# 2. Python 環境（在上一層資料夾，有 pyproject.toml / uv.lock）
-cd .. && uv sync && cd doc_parsing
+# 2. Python 環境（在 repo 根目錄執行，會建立 .venv）
+uv sync
 
-# 3. 金鑰：建立 doc_parsing/.env（已在 .gitignore，不會上傳）
+# 3. 金鑰：在 repo 根目錄建立 .env（已在 .gitignore，不會上傳）
 cat > .env <<'EOF'
 GEMINI_API_KEY=你的 Google AI Studio 金鑰
 NVIDIA_API_KEY=你的 build.nvidia.com 金鑰
@@ -230,7 +230,7 @@ Windows 中文檔名（Big5、未標 UTF-8）以 cp950 還原。`.rar` 透過 7z
 
 | 用途 | 模型 / 服務 | 來源 | 位置 |
 |---|---|---|---|
-| 文件解析 | Docling 2.146 | IBM | `.venv`（本資料夾） |
+| 文件解析 | Docling 2.146 | IBM | `.venv`（repo 根目錄） |
 | PDF 版面、表格 | docling-layout-heron、TableFormer | IBM | `.venv/docling_models/`（`--artifacts-path`，搭配 `HF_HUB_OFFLINE=1`） |
 | OCR | **Azure AI Document Intelligence** prebuilt-layout（2026-11-24 起，計費 NT$324.24 / 1000 頁） | Microsoft | `http://10.13.60.113:5002`；`PARSE_OCR=nemotron` 可改回 Nemotron（25634，POC 比較用） |
 | 看圖、整理結構 | Gemma 4 31B（`llm-dgx-medium-01`） | Google | `http://10.13.60.113:30380/router/v1`（OpenAI 相容） |
@@ -277,9 +277,16 @@ Windows 中文檔名（Big5、未標 UTF-8）以 cp950 還原。`.rar` 透過 7z
 | | `mcp_server.py` | MCP 服務（`./serve_mcp.sh` 啟停） |
 | | `api_client.py` | API 呼叫範例（只用 requests，可單獨複製使用） |
 | `tests/` | | 回歸測試（`.venv/bin/python -m pytest`） |
-| `experiments/` | | 早期比較實驗與一次性腳本（服務不使用，見該資料夾 README） |
+| `experiments/` | | 早期比較實驗與一次性腳本（服務不使用；未包含在此 repo） |
 
-常用指令（在本資料夾執行）：
+環境：在 repo 根目錄執行 `uv sync`，會建立 `.venv`（套件見 `pyproject.toml`）。另外需要：
+- Docling 模型：放在 `.venv/docling_models` 就離線執行；沒有就第一次執行時從 Hugging Face 下載
+- LibreOffice（Word / 簡報）、7z（部分壓縮檔）
+- 模型服務（Gemma、OCR）的位址在 `inference/vlm_common.py`
+
+此 repo 不含：虛擬環境、測試輸出（`output/`）、實驗腳本（`experiments/`）、Granite 模型、快取檔。
+
+常用指令（在 repo 根目錄執行）：
 
 ```bash
 # 自動分流（PDF / 圖片 / doc / docx）
@@ -287,7 +294,7 @@ CUDA_VISIBLE_DEVICES=1 .venv/bin/python pipeline.py 檔案 [...] -o 輸出資料
 
 # 解析網頁（同一支腳本，自動判斷平台）
 #   DGX：http://10.13.60.113:25700（log：/tmp/parse_server/server.log，使用 GPU 1）
-#   Windows 本機（Git Bash）：http://localhost:25700（只聽本機；用 ../.venv 的 uv 環境；log：D:/code/tmp/parse_server/server.log）
+#   Windows 本機（Git Bash）：http://localhost:25700（只聽本機；用 .venv 的 uv 環境；log：D:/code/tmp/parse_server/server.log）
 ./serve.sh start | stop | restart | status
 
 # PDF 純文字頁

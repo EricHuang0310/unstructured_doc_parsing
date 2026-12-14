@@ -261,7 +261,7 @@ PDF、Word（doc docx odt rtf）、簡報（ppt pptx odp）、Excel（xls xlsx x
 
 ### 5.1 Python（批次處理資料夾）
 
-`doc_parsing/service/api_client.py`（只用 requests，可單獨複製使用）已實作上傳、輪詢、取 md / json、刪除，所有 HTTP 呼叫都有逾時，失敗的檔案列在最後：
+`service/api_client.py`（只用 requests，可單獨複製使用）已實作上傳、輪詢、取 md / json、刪除，所有 HTTP 呼叫都有逾時，失敗的檔案列在最後：
 
 ```bash
 python api_client.py D:/KM/規章 -o D:/KM/解析結果 --format both --pid km_batch

@@ -6,7 +6,7 @@ VLM（Gemma）+ OCR 共用工具
 
 - Gemma：內部 vLLM（llm-dgx-medium-01，OpenAI 相容），每張圖帶 max_soft_tokens=1120
   （服務端預設 280 會把圖縮到約 800px，小字容易讀錯）
-  有環境變數 GEMINI_API_KEY（demo 機，可寫在 doc_parsing/.env）→ 改用 Google AI Studio 的 OpenAI 相容端點：
+  有環境變數 GEMINI_API_KEY（demo 機，可寫在 repo 根目錄的 .env）→ 改用 Google AI Studio 的 OpenAI 相容端點：
     模型 PARSE_VLM_MODEL（預設 gemma-4-31b-it，與內部同為 Gemma 4 31B）；503 過載重試仍失敗就改用
     PARSE_VLM_FALLBACK（預設 gemma-4-26b-a4b-it）10 分鐘。AI Studio 不接受 mm_processor_kwargs（400）；
     Gemma 4 預設會先思考（每次多約 500 token、10 秒以上）：送 reasoning_effort="minimal" 關掉（實測思考 0 token；
@@ -34,7 +34,7 @@ import requests
 
 
 def _load_dotenv(path=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")) -> None:
-    """讀 doc_parsing/.env（KEY=VALUE，等號兩側可有空白、值可加引號）；已存在的環境變數優先"""
+    """讀 repo 根目錄的 .env（KEY=VALUE，等號兩側可有空白、值可加引號）；已存在的環境變數優先"""
     if not os.path.isfile(path):
         return
     with open(path, encoding="utf-8") as fh:
