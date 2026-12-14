@@ -3,8 +3,8 @@
 #
 # 同一支腳本兩個平台都能用（2026-11-27 起在 Windows 本機開發）：
 #   Linux（DGX）    python：.venv/bin/python               工作資料夾 /tmp/parse_server          網址 http://10.13.60.113:25700（GPU 1）
-#   Windows（Git Bash）python：../.venv/Scripts/python.exe（uv 專案環境）  工作資料夾 D:/code/tmp/parse_server  網址 http://localhost:25700
-#   macOS（demo 機）   python：.venv/bin/python，沒有就用 ../.venv/bin/python（uv sync）  工作資料夾 /tmp/parse_server  網址 http://localhost:25700
+#   Windows（Git Bash）python：.venv/Scripts/python.exe（uv sync）  工作資料夾 D:/code/tmp/parse_server  網址 http://localhost:25700
+#   macOS（demo 機）   python：.venv/bin/python（uv sync）  工作資料夾 /tmp/parse_server  網址 http://localhost:25700
 #                      預設只聽 127.0.0.1（筆電常在外部網路）；Gemma / OCR 走雲端 API（金鑰在 .env），PARSE_VLM_SLOTS 預設 2
 # log 在工作資料夾的 server.log（Windows 另有 server.err.log）
 # 可用環境變數覆蓋：PARSE_PORT、PARSE_HOST（預設 0.0.0.0，所有網卡都聽）、PARSE_ROOT
@@ -20,12 +20,12 @@ case "$(uname -s)" in
 esac
 
 if [ $WIN = 1 ]; then
-  PY=$(cd .. && pwd -W)/.venv/Scripts/python.exe
-  RUN=${PARSE_ROOT:-$(cd ../.. && pwd -W)/tmp/parse_server}
+  PY=$(pwd -W)/.venv/Scripts/python.exe
+  RUN=${PARSE_ROOT:-$(cd .. && pwd -W)/tmp/parse_server}
   HOST=${PARSE_HOST:-0.0.0.0}
   URL=http://localhost:$PORT
 elif [ $MAC = 1 ]; then
-  PY=.venv/bin/python; [ -x "$PY" ] || PY=../.venv/bin/python
+  PY=.venv/bin/python
   RUN=${PARSE_ROOT:-/tmp/parse_server}
   HOST=${PARSE_HOST:-127.0.0.1}
   URL=http://localhost:$PORT

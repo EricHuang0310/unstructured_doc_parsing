@@ -33,7 +33,7 @@ import pipeline
 
 # 工作資料夾：環境變數 PARSE_ROOT；預設 Linux /tmp/parse_server、Windows 為 code/tmp/parse_server（全域規則：暫存放 code/tmp）
 ROOT = Path(os.environ.get("PARSE_ROOT") or
-            ("/tmp/parse_server" if os.name != "nt" else Path(__file__).resolve().parents[3] / "tmp" / "parse_server"))
+            ("/tmp/parse_server" if os.name != "nt" else Path(__file__).resolve().parents[2] / "tmp" / "parse_server"))
 WEB = Path(__file__).parent / "web" / "index.html"
 MAX_UPLOAD = 100 * 1024 * 1024
 API_VERSION = "1.0"
